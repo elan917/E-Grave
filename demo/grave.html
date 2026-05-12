@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Resting Memory — E-Grave</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=VT323&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --void: #1a0712;
+    --deep: #120616;
+    --surface: #3a1230;
+    --mist: #6b3d52;
+    --fog: #d4a0be;
+    --pale: #ffd6e8;
+    --ghost: #fff0f7;
+    --rose: #ff9acb;
+    --crt: rgba(255, 154, 203, 0.03);
+  }
+
+  body {
+    background: var(--void);
+    color: var(--ghost);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    cursor: crosshair;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6rem 2rem 4rem;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--crt) 2px,
+      var(--crt) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 15%, rgba(18, 6, 22, 0.9) 100%);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* ── Global Nav ── */
+  .global-nav {
+    position: fixed;
+    top: 2rem;
+    right: 2.5rem;
+    display: flex;
+    gap: 1.5rem;
+    z-index: 1001;
+  }
+
+  .nav-link {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    color: var(--mist);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+    padding-bottom: 2px;
+    border-bottom: 1px solid transparent;
+  }
+
+  .nav-link:hover {
+    color: var(--fog);
+    border-bottom-color: rgba(255, 154, 203, 0.4);
+    text-shadow: 0 0 10px rgba(255, 154, 203, 0.3);
+  }
+
+  /* ── Tombstone Slab ── */
+  .tombstone-slab {
+    background: linear-gradient(180deg, #2a1525 0%, #1a0a1a 100%);
+    border: 1px solid rgba(255, 154, 203, 0.2);
+    border-top-left-radius: 120px;
+    border-top-right-radius: 120px;
+    padding: 4rem 2rem;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+    box-shadow:
+      0 0 50px rgba(255, 154, 203, 0.05),
+      inset 0 0 30px rgba(255, 154, 203, 0.05);
+    position: relative;
+    z-index: 10;
+    margin-bottom: 3rem;
+  }
+
+  .tombstone-slab::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at top center, rgba(255, 154, 203, 0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .tombstone-rip {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem;
+    color: var(--mist);
+    letter-spacing: 0.2em;
+    margin-bottom: 2rem;
+  }
+
+  .tombstone-name {
+    font-family: 'VT323', monospace;
+    font-size: clamp(2rem, 6vw, 3rem);
+    color: var(--rose);
+    letter-spacing: 0.1em;
+    margin-bottom: 1.5rem;
+    text-shadow: 0 0 20px rgba(255, 154, 203, 0.4);
+    line-height: 1.2;
+    word-wrap: break-word;
+  }
+
+  .tombstone-date {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--fog);
+    letter-spacing: 0.15em;
+  }
+
+  /* ── Relics Section ── */
+  .relics-container {
+    width: 100%;
+    max-width: 500px;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    position: relative;
+    z-index: 10;
+    margin-bottom: 4rem;
+  }
+
+  .relic-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1.2rem;
+    color: var(--pale);
+    line-height: 1.6;
+    text-align: center;
+    padding: 2rem;
+    background: rgba(26, 7, 18, 0.4);
+    border: 1px solid rgba(255, 154, 203, 0.1);
+    border-radius: 4px;
+  }
+
+  .relic-empty {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1.2rem;
+    color: rgba(212, 160, 190, 0.85);
+    line-height: 1.6;
+    text-align: center;
+    padding: 2rem 1.5rem;
+    background: rgba(26, 7, 18, 0.28);
+    border: 1px solid rgba(255, 154, 203, 0.08);
+    border-radius: 4px;
+  }
+
+  .relic-note {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+    color: rgba(255, 214, 232, 0.72);
+    text-align: center;
+    padding: 0.6rem 0;
+  }
+
+  .relic-image-container {
+    width: 100%;
+    padding: 1rem;
+    background: rgba(26, 7, 18, 0.3);
+    border: 1px dashed rgba(255, 154, 203, 0.2);
+    border-radius: 4px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .relic-image {
+    max-width: 100%;
+    height: auto;
+    border-radius: 2px;
+    filter: grayscale(30%) sepia(20%) hue-rotate(300deg);
+    mix-blend-mode: luminosity;
+    opacity: 0.8;
+  }
+
+  /* ── Footer ── */
+  .grave-footer {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: rgba(184, 122, 154, 0.4);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-align: center;
+    position: relative;
+    z-index: 10;
+  }
+
+  /* ── Background Glow ── */
+  .bg-glow {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100vw;
+    height: 50vh;
+    background: radial-gradient(ellipse at bottom, rgba(255, 154, 203, 0.08) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ── Error State ── */
+  .error-state {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1.5rem;
+    color: var(--mist);
+    text-align: center;
+    margin-top: 10vh;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+
+<nav class="global-nav">
+  <a href="my-cemetery.html" class="nav-link">My Cemetery</a>
+  <a href="prepare.html" class="nav-link">Create Another Grave</a>
+</nav>
+
+<div class="bg-glow"></div>
+
+<div id="content" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+  <!-- Rendered via JS -->
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+  const content = document.getElementById('content');
+  
+  if (!id) {
+    content.innerHTML = '<div class="error-state">This grave cannot be found.</div>';
+    return;
+  }
+
+  // Look in both guest and user graves
+  const userGraves = JSON.parse(localStorage.getItem('userGraves') || '[]');
+  const guestGraves = JSON.parse(localStorage.getItem('guestGraves') || '[]');
+  const allGraves = [...userGraves, ...guestGraves];
+  
+  const grave = allGraves.find(g => g.id === id);
+  
+  if (!grave) {
+    content.innerHTML = '<div class="error-state">This memory has faded completely.</div>';
+    return;
+  }
+
+  const escapeHtml = (value) => {
+    const div = document.createElement('div');
+    div.innerText = String(value ?? '');
+    return div.innerHTML;
+  };
+
+  const safeName = escapeHtml(grave.name);
+  const safeDate = escapeHtml(grave.date);
+
+  // Render
+  let html = `
+    <div class="tombstone-slab">
+      <div class="tombstone-rip">R.I.P.</div>
+      <div class="tombstone-name">${safeName}</div>
+      <div class="tombstone-date">Buried on ${safeDate}</div>
+    </div>
+  `;
+
+  if (grave.text || grave.photoSealed || grave.image) {
+    html += `<div class="relics-container">`;
+    if (grave.text && grave.text.trim().length > 0) {
+      const div = document.createElement('div');
+      div.innerText = grave.text;
+      html += `<div class="relic-text">${div.innerHTML.replace(/\n/g, '<br>')}</div>`;
+    } else {
+      html += `<div class="relic-empty">Nothing was left here.</div>`;
+    }
+    const photoSealed = !!grave.photoSealed || !!grave.image;
+    if (photoSealed) {
+      html += `<div class="relic-note">1 photo sealed inside.</div>`;
+    }
+    html += `</div>`;
+  }
+
+  html += `<div class="grave-footer">You may visit it, but you cannot change it.</div>`;
+  
+  content.innerHTML = html;
+});
+</script>
+</body>
+</html>

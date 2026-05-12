@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>E-Grave — Everything dies twice.</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=VT323&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --void: #12080d;
+    --deep: #1a0b12;
+    --surface: #2a1520;
+    --dim: #4a2535;
+    --mist: #6b3d4a;
+    --ash: #8f5f68;
+    --fog: #b98a95;
+    --pale: #ead3d8;
+    --ghost: #f3e6ea;
+    --light: #faf4f6;
+    --glow: rgba(255, 180, 210, 0.18);
+    --flicker: rgba(255, 200, 220, 0.6);
+    --crt: rgba(185, 138, 149, 0.03);
+    --rose: #d4809a;
+    --wilted: #a86878;
+    --petal: #e8c4d0;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--void);
+    color: var(--ghost);
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  /* ── CRT scanlines overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--crt) 2px,
+      var(--crt) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+    animation: scanlines 8s linear infinite;
+  }
+
+  @keyframes scanlines {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  /* ── Vignette ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 30%, rgba(18, 8, 13, 0.9) 100%);
+    pointer-events: none;
+    z-index: 50;
+  }
+
+  /* ── Transition overlay ── */
+  .transition-overlay {
+    position: fixed; inset: 0;
+    background: var(--void);
+    z-index: 9999;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .transition-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .transition-overlay.fade-out {
+    opacity: 0;
+  }
+
+  /* ── Canvas layer ── */
+  #dust-canvas {
+    position: fixed; inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* ── Tombstone layer ── */
+  #tomb-layer {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: 48vh;
+    z-index: 2;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  /* ── Ground mist ── */
+  .ground-mist {
+    position: fixed; bottom: 0; left: -20%; right: -20%;
+    height: 32vh;
+    background: linear-gradient(to top,
+      rgba(180, 100, 130, 0.35) 0%,
+      rgba(150, 80, 110, 0.2) 35%,
+      rgba(100, 50, 75, 0.08) 60%,
+      transparent 100%
+    );
+    z-index: 3;
+    pointer-events: none;
+    filter: blur(15px);
+    animation: mistDrift 20s ease-in-out infinite alternate;
+  }
+
+  @keyframes mistDrift {
+    0% { transform: translateX(-5%) scaleY(1); opacity: 0.6; }
+    50% { transform: translateX(0%) scaleY(1.05); opacity: 0.8; }
+    100% { transform: translateX(5%) scaleY(1); opacity: 0.6; }
+  }
+
+  /* ── Floral overlay layer ── */
+  .floral-layer {
+    position: fixed; inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .floral-vine {
+    position: absolute;
+    opacity: 0.15;
+    animation: vineSway 12s ease-in-out infinite;
+  }
+
+  @keyframes vineSway {
+    0%, 100% { transform: rotate(-1deg) translateX(0); }
+    50% { transform: rotate(1deg) translateX(5px); }
+  }
+
+  /* ── Main layout ── */
+  #stage {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 2rem;
+    text-align: center;
+    gap: 0;
+    opacity: 0;
+    animation: pageReveal 3.2s ease-out 0.5s forwards;
+  }
+
+  @keyframes pageReveal {
+    0% { opacity: 0; }
+    30% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+
+  /* ── Title ── */
+  .title-wrap {
+    position: relative;
+    margin-bottom: 2.8rem;
+  }
+
+  .title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(5rem, 14vw, 11rem);
+    font-weight: 400;
+    letter-spacing: 0.18em;
+    color: var(--light);
+    line-height: 1;
+    text-shadow:
+      0 0 40px rgba(255, 180, 210, 0.25),
+      0 0 80px rgba(220, 150, 180, 0.15),
+      0 0 120px rgba(200, 130, 160, 0.08);
+    position: relative;
+    display: inline-block;
+    animation: titleFlicker 0.1s steps(1) infinite;
+  }
+
+  @keyframes titleFlicker {
+    0%   { opacity: 1; text-shadow: 0 0 40px rgba(255, 180, 210, 0.25), 0 0 80px rgba(220, 150, 180, 0.15); }
+    92%  { opacity: 1; text-shadow: 0 0 40px rgba(255, 180, 210, 0.25), 0 0 80px rgba(220, 150, 180, 0.15); }
+    93%  { opacity: 0.82; text-shadow: 0 0 60px rgba(255, 180, 210, 0.4); transform: skewX(-0.3deg) translate(1px, 0); }
+    94%  { opacity: 1; text-shadow: 0 0 40px rgba(255, 180, 210, 0.25), 0 0 80px rgba(220, 150, 180, 0.15); }
+    97%  { opacity: 1; }
+    98%  { opacity: 0.9; transform: skewX(0.2deg); }
+    99%  { opacity: 1; transform: none; }
+    100% { opacity: 1; }
+  }
+
+  /* glitch pseudo-elements */
+  .title::before,
+  .title::after {
+    content: attr(data-text);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+
+  .title::before {
+    color: rgba(255, 180, 210, 0.45);
+    animation: glitchA 7s steps(1) infinite;
+    clip-path: polygon(0 20%, 100% 20%, 100% 35%, 0 35%);
+  }
+
+  .title::after {
+    color: rgba(255, 210, 225, 0.3);
+    animation: glitchB 11s steps(1) infinite;
+    clip-path: polygon(0 60%, 100% 60%, 100% 75%, 0 75%);
+  }
+
+  @keyframes glitchA {
+    0%, 88% { transform: none; opacity: 0; }
+    89% { transform: translate(-3px, 0); opacity: 1; }
+    90% { transform: translate(2px, 0); opacity: 0; }
+    91%, 100% { transform: none; opacity: 0; }
+  }
+
+  @keyframes glitchB {
+    0%, 94% { transform: none; opacity: 0; }
+    95% { transform: translate(4px, 1px); opacity: 1; }
+    96% { transform: translate(-2px, 0); opacity: 0; }
+    97%, 100% { transform: none; opacity: 0; }
+  }
+
+  /* ── Subtitle ── */
+  .subtitle {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(0.95rem, 2.5vw, 1.3rem);
+    color: var(--pale);
+    line-height: 2.0;
+    letter-spacing: 0.08em;
+    margin-bottom: 3.5rem;
+    opacity: 0;
+    animation: subtitleReveal 2s ease-out 2.2s forwards;
+    text-shadow: 0 0 30px rgba(255, 180, 210, 0.1);
+  }
+
+  @keyframes subtitleReveal {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .subtitle-line {
+    display: block;
+  }
+
+  /* ── Button ── */
+  .enter-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(0.7rem, 1.8vw, 0.85rem);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--ash);
+    background: transparent;
+    border: 1px solid var(--dim);
+    padding: 1rem 2.8rem;
+    cursor: crosshair;
+    position: relative;
+    transition: color 0.6s ease, border-color 0.6s ease;
+    text-decoration: none;
+    display: inline-block;
+    opacity: 0;
+    animation: btnReveal 1.5s ease-out 3.2s forwards;
+  }
+
+  @keyframes btnReveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .enter-btn::before {
+    content: '';
+    position: absolute; inset: -1px;
+    border: 1px solid transparent;
+    transition: border-color 0.6s ease, box-shadow 0.6s ease;
+  }
+
+  .enter-btn:hover {
+    color: var(--light);
+    border-color: var(--rose);
+  }
+
+  .enter-btn:hover::before {
+    border-color: rgba(255, 180, 210, 0.25);
+    box-shadow:
+      0 0 25px rgba(255, 180, 210, 0.15),
+      inset 0 0 25px rgba(255, 180, 210, 0.05);
+  }
+
+  /* corner accents */
+  .enter-btn::after {
+    content: '';
+    position: absolute;
+    top: -4px; left: -4px;
+    width: 8px; height: 8px;
+    border-top: 1px solid var(--fog);
+    border-left: 1px solid var(--fog);
+    transition: border-color 0.4s ease;
+  }
+
+  .enter-btn:hover::after { border-color: var(--rose); }
+
+  .corner-br {
+    position: absolute;
+    bottom: -4px; right: -4px;
+    width: 8px; height: 8px;
+    border-bottom: 1px solid var(--fog);
+    border-right: 1px solid var(--fog);
+    transition: border-color 0.4s ease;
+    pointer-events: none;
+  }
+
+  .enter-btn:hover .corner-br { border-color: var(--rose); }
+
+  /* ── Global Nav ── */
+  .global-nav {
+    position: fixed;
+    top: 2rem;
+    right: 2.5rem;
+    display: flex;
+    gap: 1.5rem;
+    z-index: 1000;
+  }
+
+  .nav-link {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    color: var(--mist);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+    padding-bottom: 2px;
+    border-bottom: 1px solid transparent;
+  }
+
+  .nav-link:hover {
+    color: var(--fog);
+    border-bottom-color: rgba(255, 154, 203, 0.4);
+    text-shadow: 0 0 10px rgba(255, 154, 203, 0.3);
+  }
+
+  /* ── Separator ── */
+  .sep {
+    width: 1px;
+    height: 3rem;
+    background: linear-gradient(to bottom, transparent, var(--dim), transparent);
+    margin: 2.5rem auto;
+    opacity: 0;
+    animation: subtitleReveal 1.5s ease 2.8s forwards;
+  }
+
+  /* ── Footer ── */
+  footer {
+    position: fixed; bottom: 2rem; left: 0; right: 0;
+    text-align: center;
+    z-index: 20;
+    opacity: 0;
+    animation: subtitleReveal 1.5s ease-out 4s forwards;
+  }
+
+  .footer-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    color: var(--mist);
+    text-transform: uppercase;
+  }
+
+  /* ── Tombstone SVG ── */
+  .tombstones-svg {
+    width: 100%;
+    max-width: 1400px;
+    height: auto;
+  }
+
+  /* ── Flower garland decoration ── */
+  .garland {
+    position: fixed;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0.4;
+  }
+
+  .garland-top {
+    top: -20px;
+    left: 0;
+    right: 0;
+    height: 150px;
+    background: linear-gradient(to bottom,
+      transparent,
+      rgba(180, 100, 130, 0.1) 50%,
+      transparent
+    );
+    filter: blur(8px);
+  }
+
+  .garland-left {
+    top: 0;
+    left: -30px;
+    bottom: 0;
+    width: 200px;
+    background: linear-gradient(to right,
+      transparent,
+      rgba(160, 90, 120, 0.08) 50%,
+      transparent
+    );
+    filter: blur(10px);
+  }
+
+  .garland-right {
+    top: 0;
+    right: -30px;
+    bottom: 0;
+    width: 200px;
+    background: linear-gradient(to left,
+      transparent,
+      rgba(160, 90, 120, 0.08) 50%,
+      transparent
+    );
+    filter: blur(10px);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="dust-canvas"></canvas>
+
+<div class="transition-overlay" id="transition"></div>
+
+<nav class="global-nav">
+  <a href="my-cemetery.html" class="nav-link">My Cemetery</a>
+</nav>
+
+<div class="garland garland-top"></div>
+<div class="garland garland-left"></div>
+<div class="garland garland-right"></div>
+
+<div class="ground-mist"></div>
+
+<!-- Tombstones -->
+<div id="tomb-layer">
+<svg class="tombstones-svg" viewBox="0 0 1400 360" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+  <defs>
+    <filter id="tomb-blur">
+      <feGaussianBlur stdDeviation="2.5"/>
+    </filter>
+    <filter id="tomb-blur-far">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <linearGradient id="fog-gradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#12080d" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#12080d" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="rose-fog" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a0b12" stop-opacity="0"/>
+      <stop offset="60%" stop-color="#2a1520" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#12080d" stop-opacity="1"/>
+    </linearGradient>
+    <filter id="flower-glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- very far tombstones - faded rose -->
+  <g filter="url(#tomb-blur-far)" opacity="0.15">
+    <!-- T1 -->
+    <rect x="60" y="200" width="28" height="50" rx="14" fill="#2a1520"/>
+    <rect x="53" y="245" width="42" height="10" rx="1" fill="#2a1520"/>
+    <!-- T2 -->
+    <rect x="130" y="210" width="22" height="40" rx="11" fill="#2a1520"/>
+    <rect x="124" y="245" width="34" height="8" rx="1" fill="#2a1520"/>
+    <!-- T3 -->
+    <rect x="200" y="185" width="36" height="65" rx="3" fill="#2a1520"/>
+    <path d="M200 200 Q218 175 236 200" fill="#2a1520"/>
+    <rect x="193" y="245" width="50" height="10" rx="1" fill="#2a1520"/>
+    <!-- T4 far right -->
+    <rect x="1280" y="195" width="32" height="55" rx="16" fill="#2a1520"/>
+    <rect x="1273" y="245" width="46" height="9" rx="1" fill="#2a1520"/>
+    <rect x="1340" y="215" width="24" height="38" rx="12" fill="#2a1520"/>
+    <rect x="1334" y="248" width="36" height="7" rx="1" fill="#2a1520"/>
+  </g>
+
+  <!-- mid-distance tombstones - rose grey -->
+  <g filter="url(#tomb-blur)" opacity="0.28">
+    <!-- obelisk left -->
+    <polygon points="280,140 295,140 303,290 272,290" fill="#3d2030"/>
+    <rect x="265" y="288" width="55" height="12" rx="1" fill="#3d2030"/>
+    <!-- classic arch -->
+    <rect x="370" y="195" width="50" height="95" rx="0" fill="#3d2030"/>
+    <path d="M370 220 Q395 188 420 220" fill="#3d2030"/>
+    <rect x="363" y="286" width="64" height="13" rx="1" fill="#3d2030"/>
+    <!-- small slab -->
+    <rect x="460" y="230" width="38" height="60" rx="2" fill="#3d2030"/>
+    <rect x="453" y="287" width="52" height="10" rx="1" fill="#3d2030"/>
+    <!-- cross -->
+    <rect x="546" y="195" width="10" height="95" rx="2" fill="#3d2030"/>
+    <rect x="530" y="225" width="42" height="10" rx="2" fill="#3d2030"/>
+    <rect x="540" y="286" width="22" height="10" rx="1" fill="#3d2030"/>
+    <!-- tall narrow -->
+    <rect x="960" y="175" width="20" height="115" rx="10" fill="#3d2030"/>
+    <rect x="953" y="286" width="34" height="12" rx="1" fill="#3d2030"/>
+    <!-- obelisk right -->
+    <polygon points="1040,150 1055,150 1063,290 1032,290" fill="#3d2030"/>
+    <rect x="1025" y="288" width="55" height="12" rx="1" fill="#3d2030"/>
+    <!-- arch right -->
+    <rect x="1110" y="200" width="48" height="90" rx="0" fill="#3d2030"/>
+    <path d="M1110 222 Q1134 190 1158 222" fill="#3d2030"/>
+    <rect x="1103" y="286" width="62" height="13" rx="1" fill="#3d2030"/>
+    <!-- cross right -->
+    <rect x="1195" y="200" width="10" height="90" rx="2" fill="#3d2030"/>
+    <rect x="1179" y="228" width="42" height="10" rx="2" fill="#3d2030"/>
+    <rect x="1189" y="286" width="22" height="10" rx="1" fill="#3d2030"/>
+  </g>
+
+  <!-- near tombstones — with flower overlay -->
+  <g opacity="0.45">
+    <!-- large classical left -->
+    <rect x="85" y="110" width="75" height="185" rx="0" fill="#2a1520"/>
+    <path d="M85 155 Q122.5 95 160 155" fill="#2a1520"/>
+    <rect x="72" y="290" width="101" height="18" rx="1" fill="#2a1520"/>
+    <!-- text lines on stone -->
+    <rect x="100" y="190" width="45" height="2" rx="1" fill="#3d2030" opacity="0.8"/>
+    <rect x="105" y="200" width="35" height="2" rx="1" fill="#3d2030" opacity="0.8"/>
+    <rect x="108" y="210" width="28" height="2" rx="1" fill="#3d2030" opacity="0.8"/>
+
+    <!-- large obelisk near-left -->
+    <polygon points="620,55 643,55 660,295 603,295" fill="#251520"/>
+    <rect x="595" y="292" width="74" height="20" rx="1" fill="#251520"/>
+
+    <!-- wide slab center-left -->
+    <rect x="690" y="150" width="90" height="145" rx="2" fill="#281825"/>
+    <rect x="690" y="148" width="90" height="25" rx="12" fill="#281825"/>
+    <rect x="678" y="291" width="114" height="16" rx="1" fill="#281825"/>
+    <rect x="706" y="195" width="58" height="2" rx="1" fill="#3d2535" opacity="0.7"/>
+    <rect x="710" y="205" width="50" height="2" rx="1" fill="#3d2535" opacity="0.7"/>
+    <rect x="714" y="215" width="42" height="2" rx="1" fill="#3d2535" opacity="0.7"/>
+    <rect x="718" y="225" width="34" height="2" rx="1" fill="#3d2535" opacity="0.7"/>
+
+    <!-- tall cross center -->
+    <rect x="820" y="90" width="16" height="210" rx="3" fill="#221018"/>
+    <rect x="793" y="145" width="70" height="16" rx="3" fill="#221018"/>
+    <rect x="812" y="296" width="34" height="16" rx="1" fill="#221018"/>
+
+    <!-- right slab -->
+    <rect x="1195" y="135" width="80" height="160" rx="3" fill="#281825"/>
+    <path d="M1195 170 Q1235 115 1275 170" fill="#281825"/>
+    <rect x="1183" y="291" width="104" height="16" rx="1" fill="#281825"/>
+    <rect x="1210" y="200" width="50" height="2" rx="1" fill="#3d2535" opacity="0.7"/>
+    <rect x="1215" y="212" width="40" height="2" rx="1" fill="#3d2535" opacity="0.7"/>
+
+    <!-- small right -->
+    <rect x="1295" y="200" width="55" height="95" rx="28" fill="#2a1520"/>
+    <rect x="1287" y="291" width="71" height="14" rx="1" fill="#2a1520"/>
+  </g>
+
+  <!-- flower clusters overlaying near tombstones -->
+  <g filter="url(#flower-glow)" opacity="0.6">
+    <!-- rose cluster left -->
+    <circle cx="95" cy="120" r="18" fill="#d4809a" opacity="0.5"/>
+    <circle cx="110" cy="130" r="14" fill="#c87090" opacity="0.4"/>
+    <circle cx="80" cy="135" r="12" fill="#e8a0b5" opacity="0.45"/>
+    
+    <!-- rose cluster near-center -->
+    <circle cx="640" cy="60" r="22" fill="#d4809a" opacity="0.4"/>
+    <circle cx="655" cy="75" r="16" fill="#c87090" opacity="0.35"/>
+    <circle cx="625" cy="70" r="14" fill="#e8a0b5" opacity="0.4"/>
+    
+    <!-- rose cluster center-left slab -->
+    <circle cx="720" cy="155" r="20" fill="#d4809a" opacity="0.45"/>
+    <circle cx="740" cy="165" r="15" fill="#c87090" opacity="0.38"/>
+    <circle cx="705" cy="170" r="12" fill="#e8a0b5" opacity="0.42"/>
+    
+    <!-- rose cluster center cross -->
+    <circle cx="828" cy="95" r="18" fill="#d4809a" opacity="0.5"/>
+    <circle cx="840" cy="105" r="14" fill="#c87090" opacity="0.4"/>
+    <circle cx="815" cy="100" r="11" fill="#e8a0b5" opacity="0.48"/>
+    
+    <!-- rose cluster right -->
+    <circle cx="1225" cy="140" r="20" fill="#d4809a" opacity="0.45"/>
+    <circle cx="1245" cy="155" r="16" fill="#c87090" opacity="0.38"/>
+    <circle cx="1210" cy="150" r="13" fill="#e8a0b5" opacity="0.42"/>
+    
+    <!-- scattered small roses -->
+    <circle cx="200" cy="190" r="10" fill="#d4809a" opacity="0.35"/>
+    <circle cx="450" cy="235" r="9" fill="#c87090" opacity="0.32"/>
+    <circle cx="560" cy="200" r="11" fill="#e8a0b5" opacity="0.38"/>
+    <circle cx="980" cy="180" r="10" fill="#d4809a" opacity="0.35"/>
+    <circle cx="1070" cy="155" r="9" fill="#c87090" opacity="0.33"/>
+    <circle cx="1300" cy="205" r="12" fill="#e8a0b5" opacity="0.4"/>
+  </g>
+
+  <!-- ground strip with rose tint -->
+  <rect x="0" y="296" width="1400" height="64" fill="#1a0b12"/>
+  <!-- fog over ground with rose -->
+  <rect x="0" y="260" width="1400" height="100" fill="url(#rose-fog)" opacity="0.95"/>
+</svg>
+</div>
+
+<!-- Main content -->
+<main id="stage">
+  <div class="title-wrap">
+    <h1 class="title" data-text="E-GRAVE">E-GRAVE</h1>
+  </div>
+
+  <p class="subtitle">
+    <span class="subtitle-line">Everything dies twice.</span>
+    <span class="subtitle-line">Once in reality.</span>
+    <span class="subtitle-line">And once when its last trace disappears.</span>
+  </p>
+
+  <div class="sep"></div>
+
+  <a href="/cemetery" class="enter-btn">
+    Enter Cemetery
+    <span class="corner-br"></span>
+  </a>
+</main>
+
+<footer>
+  <p class="footer-text">A digital burial space for things that can no longer return.</p>
+</footer>
+
+<script>
+// ── Flower petals particles ──
+const canvas = document.getElementById('dust-canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const PETAL_COUNT = 120;
+const petals = [];
+
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+// Rose petal colors
+const petalColors = [
+  'rgba(212, 128, 154, ',    // rose
+  'rgba(200, 112, 144, ',    // darker rose
+  'rgba(232, 160, 181, ',    // light rose
+  'rgba(185, 100, 130, ',    // wilted rose
+  'rgba(255, 180, 210, ',    // pale pink
+  'rgba(168, 104, 120, ',    // deep wilted
+];
+
+class Petal {
+  constructor() { this.reset(true); }
+  reset(initial = false) {
+    this.x = randBetween(0, canvas.width);
+    this.y = initial ? randBetween(-50, canvas.height) : -20;
+    this.size = randBetween(2, 6);
+    this.lengthRatio = randBetween(1.5, 2.8);
+    this.speedY = randBetween(0.4, 1.2);
+    this.speedX = randBetween(-0.3, 0.3);
+    this.rotation = randBetween(0, Math.PI * 2);
+    this.rotationSpeed = randBetween(-0.02, 0.02);
+    this.swayAmplitude = randBetween(0.5, 1.5);
+    this.swayFrequency = randBetween(0.005, 0.015);
+    this.swayOffset = randBetween(0, Math.PI * 2);
+    this.opacity = randBetween(0.15, 0.45);
+    this.colorIndex = Math.floor(Math.random() * petalColors.length);
+    this.drift = randBetween(0.0008, 0.002);
+    this.driftAngle = Math.random() * Math.PI * 2;
+  }
+  update() {
+    this.y += this.speedY;
+    this.x += this.speedX;
+    this.driftAngle += this.drift;
+    this.x += Math.sin(this.driftAngle) * this.swayAmplitude * 0.3;
+    this.rotation += this.rotationSpeed;
+    this.opacity += Math.sin(Date.now() * this.swayFrequency + this.swayOffset) * 0.003;
+    if (this.opacity > 0.55 || this.opacity < 0.08) {
+      this.opacity = Math.max(0.08, Math.min(0.55, this.opacity));
+    }
+    if (this.y > canvas.height + 20) this.reset();
+  }
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rotation);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, this.size, this.size * this.lengthRatio, 0, 0, Math.PI * 2);
+    ctx.fillStyle = petalColors[this.colorIndex] + this.opacity + ')';
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+for (let i = 0; i < PETAL_COUNT; i++) petals.push(new Petal());
+
+function animatePetals() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const p of petals) { p.update(); p.draw(); }
+  requestAnimationFrame(animatePetals);
+}
+animatePetals();
+
+// ── Button click — transition to cemetery ──
+document.querySelector('.enter-btn').addEventListener('click', function(e) {
+  e.preventDefault();
+  const transition = document.getElementById('transition');
+  const stage = document.getElementById('stage');
+
+  stage.style.transition = 'opacity 0.8s ease';
+  stage.style.opacity = '0';
+
+  setTimeout(() => {
+    transition.classList.add('active');
+  }, 600);
+
+  setTimeout(() => {
+    window.location.href = 'prepare.html';
+  }, 1500);
+});
+</script>
+</body>
+</html>

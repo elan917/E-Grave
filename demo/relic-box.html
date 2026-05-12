@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Relic Box — E-Grave</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=VT323&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --void: #1a0712;
+    --deep: #120616;
+    --surface: #3a1230;
+    --dim: #4a2638;
+    --mist: #6b3d52;
+    --ash: #b87a9a;
+    --fog: #d4a0be;
+    --pale: #ffd6e8;
+    --ghost: #fff0f7;
+    --light: #fff5fa;
+    --glow: rgba(255, 154, 203, 0.25);
+    --rose: #ff9acb;
+    --wilted: #e87aaa;
+    --petal: #ffc4e0;
+    --crt: rgba(255, 154, 203, 0.03);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--void);
+    color: var(--ghost);
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  /* ── CRT scanlines ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--crt) 2px,
+      var(--crt) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+    animation: scanlines 12s linear infinite;
+  }
+
+  @keyframes scanlines {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  /* ── Vignette ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 15%, rgba(18, 6, 22, 0.9) 100%);
+    pointer-events: none;
+    z-index: 999;
+    transition: background 4s ease;
+  }
+  
+  body.fade-out::after {
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.8) 0%, rgba(0,0,0,1) 100%);
+  }
+
+  /* ── Canvas layer ── */
+  #effects-canvas {
+    position: fixed; inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.5s ease 0.5s;
+  }
+
+  #effects-canvas.active {
+    opacity: 1;
+  }
+  
+  #effects-canvas.fade-out {
+    opacity: 0;
+    transition: opacity 4s ease;
+  }
+
+  /* ── Transition overlay ── */
+  .transition-overlay {
+    position: fixed; inset: 0;
+    background: var(--void);
+    z-index: 9999;
+    opacity: 1;
+    pointer-events: none;
+    transition: opacity 1.5s ease;
+  }
+
+  .transition-overlay.hidden {
+    opacity: 0;
+  }
+
+  /* ── Background garland ── */
+  .bg-garland {
+    position: fixed; inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    transition: opacity 4s ease;
+  }
+
+  .bg-garland.fade-out {
+    opacity: 0;
+  }
+
+  .bg-garland::before {
+    content: '';
+    position: absolute;
+    top: -50px; left: 0; right: 0;
+    height: 200px;
+    background: linear-gradient(to bottom,
+      transparent,
+      rgba(255, 154, 203, 0.08) 50%,
+      transparent
+    );
+    filter: blur(15px);
+  }
+
+  .bg-garland::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 300px;
+    background: linear-gradient(to top,
+      rgba(255, 154, 203, 0.15) 0%,
+      rgba(232, 122, 170, 0.08) 40%,
+      transparent 100%
+    );
+    filter: blur(25px);
+    animation: bgPulse 8s ease-in-out infinite alternate;
+  }
+
+  @keyframes bgPulse {
+    0% { opacity: 0.8; }
+    100% { opacity: 1; }
+  }
+
+  /* ── Main container ── */
+  .relic-container {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 2rem;
+    opacity: 0;
+    transition: all 1s ease 0.3s;
+  }
+
+  .relic-container.visible {
+    opacity: 1;
+  }
+  
+  .relic-container.sinking {
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 6s ease-in;
+  }
+  
+  .relic-container.sinking-heavy {
+    transform: translateY(300px) scale(0.95);
+    opacity: 0;
+    transition: all 7s cubic-bezier(0.4, 0, 0.2, 1);
+    filter: blur(4px);
+  }
+
+  /* ── Tombstone Generation ── */
+  .tombstone-container {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 12;
+    transition: all 1.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .tombstone-container.visible {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: all;
+  }
+
+  .tombstone-container.sinking-heavy {
+    transform: translate(-50%, calc(-50% + 300px)) scale(0.95);
+    opacity: 0;
+    transition: all 7s cubic-bezier(0.4, 0, 0.2, 1);
+    filter: blur(4px);
+  }
+
+  .tombstone-slab {
+    background: linear-gradient(180deg, #2a1525 0%, #1a0a1a 100%);
+    border: 1px solid rgba(255, 154, 203, 0.2);
+    border-top-left-radius: 120px;
+    border-top-right-radius: 120px;
+    padding: 4rem 2rem;
+    box-shadow:
+      0 0 50px rgba(255, 154, 203, 0.08),
+      inset 0 0 30px rgba(255, 154, 203, 0.05);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .tombstone-slab::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at top center, rgba(255, 154, 203, 0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .tombstone-rip {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem;
+    color: var(--mist);
+    letter-spacing: 0.2em;
+    margin-bottom: 2rem;
+  }
+
+  .tombstone-name {
+    font-family: 'VT323', monospace;
+    font-size: clamp(2rem, 6vw, 3rem);
+    color: var(--rose);
+    letter-spacing: 0.1em;
+    margin-bottom: 1.5rem;
+    text-shadow: 0 0 20px rgba(255, 154, 203, 0.4);
+    line-height: 1.2;
+    word-wrap: break-word;
+  }
+
+  .tombstone-date {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--fog);
+    letter-spacing: 0.15em;
+  }
+
+  /* ── Tragic Bloom ── */
+  .bloom-layer {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 15;
+    overflow: hidden;
+    transition: opacity 2.5s ease;
+  }
+  .bloom-flower {
+    position: absolute;
+    background: 
+      radial-gradient(circle, rgba(255,255,255,0.4) 0%, rgba(255,154,203,0.6) 20%, rgba(232,122,170,0.3) 50%, transparent 70%),
+      repeating-conic-gradient(from 0deg, transparent 0deg, rgba(255,154,203,0.15) 15deg, transparent 30deg);
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.5) rotate(0deg);
+    transition: all 5s cubic-bezier(0.2, 0.8, 0.3, 1);
+    mix-blend-mode: screen;
+  }
+  .bloom-flower.grow {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+
+  /* ── Funeral Glow ── */
+  .funeral-glow {
+    position: fixed; inset: 0;
+    background: radial-gradient(circle at 50% 60%, rgba(255, 154, 203, 0.8) 0%, rgba(232, 122, 170, 0.4) 40%, transparent 80%);
+    opacity: 0;
+    mix-blend-mode: screen;
+    pointer-events: none;
+    z-index: 20;
+    transition: all 1.5s ease-out;
+    transform: scale(0.8);
+  }
+  .funeral-glow.explode {
+    opacity: 1;
+    transform: scale(1.5);
+  }
+
+  /* ── Soft Glitch ── */
+  @keyframes softGlitch {
+    0%, 100% { transform: translate(0); opacity: 1; filter: blur(0); }
+    10% { transform: translate(-3px, 1px); opacity: 0.9; filter: blur(1px); }
+    20% { transform: translate(3px, -2px); opacity: 1; filter: blur(0); }
+    30% { transform: translate(-2px, 3px); opacity: 0.8; filter: blur(2px); }
+    40% { transform: translate(2px, -3px); opacity: 1; filter: blur(0); }
+    50% { transform: translate(-3px, 0); opacity: 0.9; filter: blur(1px); }
+    60% { transform: translate(3px, 0); opacity: 1; filter: blur(0); }
+  }
+  .glitch-active {
+    animation: softGlitch 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  }
+  .glitch-active::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: rgba(255, 154, 203, 0.1);
+    mix-blend-mode: overlay;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Fade to Black ── */
+  body.fade-to-black {
+    background-color: #000 !important;
+    color: #000 !important;
+    transition: background-color 1.5s ease-in-out, color 1.5s ease-in-out;
+  }
+  body.fade-to-black::before,
+  body.fade-to-black::after {
+    opacity: 0 !important;
+    transition: opacity 1.5s ease-in-out;
+  }
+
+  /* ── Header ── */
+  .relic-header {
+    text-align: center;
+    margin-bottom: 2rem;
+    opacity: 0;
+    transform: translateY(-15px);
+    transition: all 1s ease 0.5s;
+  }
+
+  .relic-header.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  
+  .relic-title {
+    font-family: 'VT323', monospace;
+    font-size: clamp(2.5rem, 5vw, 3.5rem);
+    font-weight: 400;
+    letter-spacing: 0.15em;
+    color: var(--rose);
+    text-shadow:
+      0 0 30px rgba(255, 154, 203, 0.4),
+      0 0 60px rgba(255, 154, 203, 0.2);
+    margin-bottom: 0.5rem;
+  }
+
+  .relic-label {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(0.9rem, 2vw, 1.1rem);
+    color: var(--fog);
+    letter-spacing: 0.1em;
+  }
+
+  /* ── Relic Box ── */
+  .relic-box {
+    position: relative;
+    background: linear-gradient(145deg, #2a1525 0%, #1a0a1a 50%, #251220 100%);
+    border: 1px solid rgba(255, 154, 203, 0.15);
+    padding: 2.5rem;
+    max-width: 520px;
+    width: 100%;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(30px);
+    transition: all 1s ease 0.7s;
+    box-shadow:
+      0 0 60px rgba(255, 154, 203, 0.08),
+      0 0 120px rgba(255, 154, 203, 0.04),
+      inset 0 0 60px rgba(255, 154, 203, 0.02);
+  }
+
+  .relic-box.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* When fading out the relic box */
+  .relic-box[style*="opacity: 0"] {
+    transform: translateY(-20px);
+    transition: all 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) !important;
+  }
+
+  .relic-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--rose), transparent);
+    opacity: 0.8;
+  }
+
+  /* ── Text Input ── */
+  .text-section {
+    margin-bottom: 2rem;
+    opacity: 0;
+    transition: opacity 0.8s ease 1s;
+  }
+
+  .text-section.visible {
+    opacity: 1;
+  }
+
+  .relic-textarea {
+    width: 100%;
+    background: rgba(26, 7, 18, 0.4);
+    border: 1px solid rgba(255, 154, 203, 0.1);
+    border-radius: 4px;
+    padding: 1rem;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: 1.1rem;
+    color: var(--pale);
+    line-height: 1.6;
+    resize: none;
+    height: 120px;
+    outline: none;
+    transition: all 0.4s ease;
+  }
+
+  .relic-textarea::placeholder {
+    color: rgba(184, 122, 154, 0.4);
+  }
+
+  .relic-textarea:focus {
+    border-color: rgba(255, 154, 203, 0.3);
+    background: rgba(26, 7, 18, 0.6);
+    box-shadow: 0 0 20px rgba(255, 154, 203, 0.05);
+  }
+
+  /* ── Image Upload ── */
+  .upload-section {
+    opacity: 0;
+    transition: opacity 0.8s ease 1.2s;
+  }
+
+  .upload-section.visible {
+    opacity: 1;
+  }
+
+  .upload-area {
+    position: relative;
+    border: 1px dashed rgba(255, 154, 203, 0.2);
+    border-radius: 4px;
+    padding: 2rem 1rem;
+    background: rgba(26, 7, 18, 0.3);
+    cursor: pointer;
+    transition: all 0.4s ease;
+    overflow: hidden;
+  }
+
+  .upload-area::before,
+  .upload-area::after {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+
+  .upload-area::before {
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      rgba(255, 154, 203, 0.18) 40deg,
+      rgba(255, 214, 232, 0.08) 110deg,
+      transparent 160deg,
+      rgba(212, 160, 190, 0.12) 220deg,
+      transparent 360deg
+    );
+    filter: blur(18px);
+    transform: rotate(0deg);
+  }
+
+  .upload-area::after {
+    inset: -20%;
+    background: radial-gradient(circle at 50% 55%, rgba(255, 154, 203, 0.22) 0%, transparent 60%);
+    filter: blur(10px);
+  }
+  
+  .upload-area:hover, .upload-area.dragover {
+    border-color: rgba(255, 154, 203, 0.5);
+    background: rgba(255, 154, 203, 0.05);
+  }
+
+  .upload-area.absorbing {
+    border-color: rgba(255, 154, 203, 0.65);
+    background: rgba(255, 154, 203, 0.06);
+    box-shadow:
+      0 0 30px rgba(255, 154, 203, 0.15),
+      inset 0 0 40px rgba(255, 154, 203, 0.06);
+  }
+
+  .upload-area.absorbing::before,
+  .upload-area.absorbing::after {
+    opacity: 1;
+  }
+
+  .upload-area.absorbing::before {
+    animation: petalSwirl 3.2s linear both;
+  }
+
+  .upload-area.absorbing::after {
+    animation: sealGlow 3.2s ease-out both;
+  }
+
+  @keyframes petalSwirl {
+    0% { transform: rotate(0deg) scale(0.92); opacity: 0; }
+    18% { transform: rotate(50deg) scale(0.96); opacity: 0.28; }
+    55% { transform: rotate(190deg) scale(1.02); opacity: 0.62; }
+    82% { transform: rotate(280deg) scale(1.04); opacity: 0.42; }
+    100% { transform: rotate(320deg) scale(1.06); opacity: 0; }
+  }
+
+  @keyframes sealGlow {
+    0% { transform: scale(0.92); opacity: 0; }
+    18% { transform: scale(0.96); opacity: 0.35; }
+    55% { transform: scale(1.04); opacity: 0.28; }
+    82% { transform: scale(1.08); opacity: 0.18; }
+    100% { transform: scale(1.12); opacity: 0; }
+  }
+  
+  .upload-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    color: rgba(184, 122, 154, 0.6);
+    letter-spacing: 0.1em;
+    pointer-events: none;
+    position: relative;
+    z-index: 2;
+  }
+  
+  .file-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 10;
+  }
+  
+  .preview-image {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 120px;
+    height: 120px;
+    transform: translate(-50%, -50%) scale(0.9);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 154, 203, 0.2);
+    box-shadow: 0 0 30px rgba(255, 154, 203, 0.08);
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.75s cubic-bezier(0.2, 0.8, 0.3, 1), filter 0.35s ease;
+    z-index: 3;
+    filter: grayscale(30%) sepia(20%) hue-rotate(300deg);
+    mix-blend-mode: luminosity;
+    pointer-events: none;
+  }
+
+  .preview-image.show {
+    opacity: 0.92;
+  }
+
+  .preview-image.absorb {
+    animation: slowSeal 3.2s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  }
+
+  @keyframes slowSeal {
+    0% { opacity: 0.92; transform: translate(-50%, -50%) scale(0.96); filter: grayscale(30%) sepia(20%) hue-rotate(300deg) blur(0px); }
+    18% { opacity: 0.92; transform: translate(-50%, -50%) scale(0.96); filter: grayscale(30%) sepia(20%) hue-rotate(300deg) blur(0px); }
+    55% { opacity: 0.82; transform: translate(-50%, -50%) scale(0.9); filter: grayscale(30%) sepia(20%) hue-rotate(300deg) blur(0.8px); }
+    78% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.68); filter: grayscale(30%) sepia(20%) hue-rotate(300deg) blur(2.4px); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(0.06); filter: grayscale(30%) sepia(20%) hue-rotate(300deg) blur(8px); }
+  }
+
+  .sealed-chip {
+    margin-top: 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .sealed-chip.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .sealed-thumb {
+    display: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 1px solid rgba(255, 154, 203, 0.18);
+    filter: grayscale(25%) sepia(15%) hue-rotate(300deg);
+    opacity: 0.85;
+  }
+
+  .sealed-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(184, 122, 154, 0.65);
+  }
+
+  /* ── Continue button ── */
+  .continue-section {
+    margin-top: 2.5rem;
+    opacity: 0;
+    transition: opacity 0.8s ease 1.4s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .continue-section.visible {
+    opacity: 1;
+  }
+  
+  .final-hint {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: rgba(184, 122, 154, 0.5);
+    letter-spacing: 0.15em;
+    margin-bottom: 1.5rem;
+    text-transform: uppercase;
+  }
+
+  .continue-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(0.75rem, 2vw, 0.85rem);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--rose);
+    background: transparent;
+    border: 1px solid rgba(255, 154, 203, 0.3);
+    padding: 1.2rem 3.5rem;
+    cursor: crosshair;
+    position: relative;
+    transition: all 0.5s ease;
+  }
+
+  .continue-btn:hover {
+    color: var(--light);
+    border-color: var(--rose);
+    box-shadow:
+      0 0 30px rgba(255, 154, 203, 0.3),
+      inset 0 0 30px rgba(255, 154, 203, 0.1);
+  }
+
+  .continue-btn::before,
+  .continue-btn::after {
+    content: '';
+    position: absolute;
+    width: 8px; height: 8px;
+    transition: border-color 0.3s ease;
+  }
+
+  .continue-btn::before {
+    top: -4px; left: -4px;
+    border-top: 1px solid var(--fog);
+    border-left: 1px solid var(--fog);
+  }
+
+  .continue-btn::after {
+    bottom: -4px; right: -4px;
+    border-bottom: 1px solid var(--fog);
+    border-right: 1px solid var(--fog);
+  }
+
+  .continue-btn:hover::before,
+  .continue-btn:hover::after {
+    border-color: var(--rose);
+  }
+
+  /* ── Flower decorations ── */
+  .platform-flowers {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .flower-cluster {
+    position: absolute;
+    opacity: 0.5;
+  }
+
+  .flower-cluster::before {
+    content: '';
+    position: absolute;
+    width: 50px; height: 50px;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 154, 203, 0.4) 0%, transparent 70%);
+    filter: blur(8px);
+  }
+
+  .flower-cluster.top-left { top: -20px; left: -20px; }
+  .flower-cluster.top-right { top: -20px; right: -20px; }
+  .flower-cluster.bottom-left { bottom: -20px; left: -20px; }
+  .flower-cluster.bottom-right { bottom: -20px; right: -20px; }
+  
+  /* ── Final Message ── */
+  .final-message {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 3s ease 2s;
+  }
+  
+  .final-message.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+  
+  .final-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    color: rgba(255, 255, 255, 0.6);
+    letter-spacing: 0.2em;
+    text-align: center;
+    line-height: 2;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 2s ease 4s;
+    margin-bottom: 4rem;
+  }
+  
+  .final-message.visible .final-text {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── Save Prompt ── */
+  .save-prompt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 2s ease 6s;
+    pointer-events: none;
+  }
+
+  .final-message.visible .save-prompt {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: all;
+  }
+
+  .save-title {
+    font-family: 'VT323', monospace;
+    font-size: 2rem;
+    color: var(--rose);
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+    text-shadow: 0 0 20px rgba(255, 154, 203, 0.3);
+  }
+
+  .save-desc {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 1.1rem;
+    color: rgba(255, 255, 255, 0.5);
+    margin-bottom: 3rem;
+    text-align: center;
+    max-width: 400px;
+    line-height: 1.6;
+  }
+
+  .save-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 300px;
+  }
+
+  .save-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    background: transparent;
+    padding: 1rem 2rem;
+    cursor: crosshair;
+    transition: all 0.4s ease;
+    border: 1px solid;
+    position: relative;
+  }
+
+  .save-btn.primary {
+    color: var(--rose);
+    border-color: rgba(255, 154, 203, 0.4);
+  }
+
+  .save-btn.primary:hover {
+    background: rgba(255, 154, 203, 0.05);
+    border-color: var(--rose);
+    box-shadow: 0 0 20px rgba(255, 154, 203, 0.15);
+  }
+
+  .save-btn.secondary {
+    color: rgba(255, 255, 255, 0.4);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .save-btn.secondary:hover {
+    color: rgba(255, 255, 255, 0.8);
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+
+  /* ── Auth Modal ── */
+  .auth-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.5s ease;
+    backdrop-filter: blur(10px);
+  }
+
+  .auth-modal.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .auth-box {
+    background: linear-gradient(145deg, #1a0a1a 0%, #0d040d 100%);
+    border: 1px solid rgba(255, 154, 203, 0.2);
+    padding: 3rem 2.5rem;
+    width: 100%;
+    max-width: 400px;
+    transform: translateY(20px);
+    transition: all 0.5s ease;
+    box-shadow: 0 0 40px rgba(255, 154, 203, 0.05);
+    position: relative;
+  }
+
+  .auth-modal.visible .auth-box {
+    transform: translateY(0);
+  }
+
+  .auth-box::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--rose), transparent);
+    opacity: 0.5;
+  }
+
+  .auth-title {
+    font-family: 'VT323', monospace;
+    font-size: 2.2rem;
+    color: var(--rose);
+    letter-spacing: 0.1em;
+    margin-bottom: 0.5rem;
+    text-align: center;
+  }
+
+  .auth-desc {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    color: var(--fog);
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .auth-input-group {
+    position: relative;
+  }
+
+  .auth-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255, 154, 203, 0.2);
+    padding: 0.8rem 0;
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--pale);
+    font-size: 1rem;
+    outline: none;
+    transition: all 0.3s ease;
+  }
+
+  .auth-input::placeholder {
+    color: rgba(184, 122, 154, 0.3);
+  }
+
+  .auth-input:focus {
+    border-color: var(--rose);
+  }
+
+  .auth-submit {
+    margin-top: 1rem;
+    background: transparent;
+    border: 1px solid var(--rose);
+    color: var(--rose);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.9rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 1rem;
+    cursor: crosshair;
+    transition: all 0.3s ease;
+  }
+
+  .auth-submit:hover {
+    background: rgba(255, 154, 203, 0.1);
+    box-shadow: 0 0 20px rgba(255, 154, 203, 0.2);
+  }
+
+  .auth-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 1.5rem;
+    cursor: crosshair;
+    transition: color 0.3s ease;
+  }
+
+  .auth-close:hover {
+    color: var(--rose);
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 540px) {
+    .relic-box {
+      padding: 2rem 1.5rem;
+      margin: 0 1rem;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="effects-canvas"></canvas>
+
+<div class="transition-overlay" id="transition"></div>
+
+<div class="bg-garland" id="bgGarland"></div>
+
+<main class="relic-container" id="container">
+
+  <header class="relic-header" id="header">
+    <h1 class="relic-title">Relic Box</h1>
+    <p class="relic-label">You may leave something here. Or nothing at all.</p>
+  </header>
+
+  <div class="relic-box" id="platform">
+    <div class="flower-cluster top-left"></div>
+    <div class="flower-cluster top-right"></div>
+    <div class="flower-cluster bottom-left"></div>
+    <div class="flower-cluster bottom-right"></div>
+
+    <div class="text-section" id="textSection">
+      <textarea 
+        class="relic-textarea" 
+        placeholder="Say what was never properly said."
+        spellcheck="false"
+      ></textarea>
+    </div>
+
+    <div class="upload-section" id="uploadSection">
+      <div class="upload-area" id="dropZone">
+        <input type="file" class="file-input" id="fileInput" accept="image/*" />
+        <span class="upload-text" id="uploadText">Drop a photo, a screenshot, or a trace.</span>
+        <img id="preview" class="preview-image" src="" alt="" />
+      </div>
+      <div class="sealed-chip" id="sealedChip" style="display: none;">
+        <img class="sealed-thumb" id="sealedThumb" src="" alt="" />
+        <span class="sealed-text" id="sealedText">Image sealed inside.</span>
+      </div>
+    </div>
+
+    <div class="continue-section" id="continueSection">
+      <p class="final-hint">You may visit it, but you cannot change it.</p>
+      <button class="continue-btn" id="letItRestBtn">Let It Rest</button>
+    </div>
+  </div>
+
+  <div class="tombstone-container" id="tombstoneContainer">
+    <div class="tombstone-slab">
+      <div class="tombstone-rip">R.I.P.</div>
+      <div class="tombstone-name" id="tombstoneName">A Lost Memory</div>
+      <div class="tombstone-date" id="tombstoneDate">Buried on 2026.05.12</div>
+    </div>
+  </div>
+
+</main>
+
+<div class="final-message" id="finalMessage">
+  <div class="final-text">
+    <div>Burial completed.</div>
+    <div>This memory is now at rest.</div>
+  </div>
+
+  <div class="save-prompt" id="savePrompt">
+    <h2 class="save-title">Do you want this grave to remain?</h2>
+    <p class="save-desc">You may leave it as a passing ritual, or create an account to keep it somewhere you can return to.</p>
+    <div class="save-actions">
+      <button class="save-btn secondary" id="btnGuest">Keep as Guest</button>
+      <button class="save-btn primary" id="btnRegister">Create Account to Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="auth-modal" id="authModal">
+  <div class="auth-box">
+    <button class="auth-close" id="closeAuth">&times;</button>
+    <h3 class="auth-title">Archive this grave?</h3>
+    <p class="auth-desc">Create an account to keep it beyond this session.</p>
+    
+    <div class="auth-form">
+      <div class="auth-input-group">
+        <input type="email" class="auth-input" placeholder="Email" id="authEmail" />
+      </div>
+      <div class="auth-input-group">
+        <input type="password" class="auth-input" placeholder="Password" id="authPassword" />
+      </div>
+      <button class="auth-submit" id="btnAuthCreate">Create Account</button>
+      <button class="auth-submit" style="margin-top: 0;" id="btnAuthLogin">Log In</button>
+      <button class="auth-submit" style="margin-top: 0; background: transparent; border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.5);" id="btnAuthGuest">Continue as Guest</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Page entrance animation ──
+window.addEventListener('DOMContentLoaded', () => {
+  const transition = document.getElementById('transition');
+  const canvas = document.getElementById('effects-canvas');
+  const container = document.getElementById('container');
+  const header = document.getElementById('header');
+  const platform = document.getElementById('platform');
+
+  setTimeout(() => {
+    transition.classList.add('hidden');
+    canvas.classList.add('active');
+    container.classList.add('visible');
+    header.classList.add('visible');
+    platform.classList.add('visible');
+
+    // Trigger child animations
+    document.getElementById('textSection').classList.add('visible');
+    document.getElementById('uploadSection').classList.add('visible');
+    document.getElementById('continueSection').classList.add('visible');
+  }, 300);
+});
+
+// ── File Upload Preview ──
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const preview = document.getElementById('preview');
+const uploadText = document.getElementById('uploadText');
+const sealedChip = document.getElementById('sealedChip');
+const sealedThumb = document.getElementById('sealedThumb');
+const sealedText = document.getElementById('sealedText');
+let sealedImageCount = 0;
+let sealedRelicPhoto = false;
+
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+  dropZone.addEventListener(eventName, preventDefaults, false);
+});
+
+function preventDefaults(e) {
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+['dragenter', 'dragover'].forEach(eventName => {
+  dropZone.addEventListener(eventName, highlight, false);
+});
+
+['dragleave', 'drop'].forEach(eventName => {
+  dropZone.addEventListener(eventName, unhighlight, false);
+});
+
+function highlight(e) {
+  dropZone.classList.add('dragover');
+}
+
+function unhighlight(e) {
+  dropZone.classList.remove('dragover');
+}
+
+dropZone.addEventListener('drop', handleDrop, false);
+fileInput.addEventListener('change', function() {
+  if (this.files.length) handleFiles(this.files);
+});
+
+function handleDrop(e) {
+  const dt = e.dataTransfer;
+  const files = dt.files;
+  handleFiles(files);
+}
+
+function handleFiles(files) {
+  if (files.length === 0) return;
+  const file = files[0];
+  
+  if (!file.type.startsWith('image/')) return;
+  
+  const reader = new FileReader();
+  reader.readAsDataURL(file);
+  reader.onloadend = function() {
+    sealImage(reader.result);
+  }
+}
+
+function sealImage(dataUrl) {
+  dropZone.classList.remove('dragover');
+  dropZone.classList.add('absorbing');
+  uploadText.style.opacity = '0';
+
+  preview.removeAttribute('style');
+  preview.src = dataUrl;
+  preview.classList.remove('absorb');
+  preview.classList.add('show');
+  void preview.offsetWidth;
+  preview.classList.add('absorb');
+
+  sealedRelicPhoto = true;
+  sealedImageCount = 1;
+  sealedText.textContent = sealedImageCount === 1 ? '1 photo sealed.' : 'Image sealed inside.';
+  sealedChip.style.display = 'flex';
+  sealedChip.classList.remove('visible');
+
+  setTimeout(() => {
+    dropZone.classList.remove('absorbing');
+    uploadText.style.opacity = '';
+    preview.classList.remove('show', 'absorb');
+    preview.src = '';
+    sealedThumb.src = '';
+    sealedChip.classList.add('visible');
+  }, 3200);
+}
+
+// ── Tragic Bloom Generator ──
+function triggerTragicBloom() {
+  let bloomLayer = document.getElementById('bloomLayer');
+  if (!bloomLayer) {
+    bloomLayer = document.createElement('div');
+    bloomLayer.id = 'bloomLayer';
+    bloomLayer.className = 'bloom-layer';
+    document.body.appendChild(bloomLayer);
+  }
+  
+  // Create large overwhelming blooms
+  for(let i=0; i<35; i++) {
+    const flower = document.createElement('div');
+    flower.className = 'bloom-flower';
+    
+    const size = randBetween(300, 900);
+    flower.style.width = size + 'px';
+    flower.style.height = size + 'px';
+    
+    const isBottom = Math.random() > 0.3; // 70% chance to grow from bottom
+    if (isBottom) {
+      flower.style.bottom = randBetween(-size/2, 200) + 'px';
+      flower.style.left = randBetween(-size/2, window.innerWidth) + 'px';
+    } else {
+      flower.style.top = randBetween(-size/2, window.innerHeight) + 'px';
+      flower.style.left = Math.random() > 0.5 ? randBetween(-size/2, 100) + 'px' : randBetween(window.innerWidth - size/2 - 100, window.innerWidth) + 'px';
+    }
+    
+    flower.style.transitionDelay = randBetween(0, 2.5) + 's';
+    bloomLayer.appendChild(flower);
+    
+    // force reflow
+    void flower.offsetWidth; 
+    flower.classList.add('grow');
+  }
+}
+
+// ── Let It Rest Animation Sequence ──
+document.getElementById('letItRestBtn').addEventListener('click', function() {
+  const platform = document.getElementById('platform');
+  const tombstoneContainer = document.getElementById('tombstoneContainer');
+  const header = document.getElementById('header');
+  const canvas = document.getElementById('effects-canvas');
+  const bgGarland = document.getElementById('bgGarland');
+  const finalMessage = document.getElementById('finalMessage');
+  const btn = this;
+  
+  // 0. Capture Relic Data
+  const relicText = document.querySelector('.relic-textarea').value.trim();
+  let relicImage = null;
+  if (sealedRelicPhoto) relicImage = true;
+  sessionStorage.setItem('currentRelic', JSON.stringify({
+    text: relicText,
+    photoSealed: !!relicImage
+  }));
+
+  // 1. Fetch User Data
+  try {
+    const data = JSON.parse(sessionStorage.getItem('burialData'));
+    if (data && data.name) {
+      document.getElementById('tombstoneName').textContent = data.name;
+    }
+    if (data && data.date) {
+      document.getElementById('tombstoneDate').textContent = `Buried on ${data.date}`;
+    }
+  } catch(e) { console.log('No burial data found.'); }
+
+  // 2. Pause for 0.5s (Silence) and transition to Tombstone
+  btn.style.opacity = '0';
+  btn.style.pointerEvents = 'none';
+  header.style.opacity = '0';
+  
+  setTimeout(() => {
+    // Hide Relic Box
+    platform.style.opacity = '0';
+    platform.style.pointerEvents = 'none';
+    
+    // Show Electronic Tombstone
+    tombstoneContainer.classList.add('visible');
+    
+    // 3. Wait for 1 second (Let user see the tombstone is erected, shortened from 2s)
+    setTimeout(() => {
+      
+      // 4. Tombstone sinks slowly and heavily
+      tombstoneContainer.classList.add('sinking-heavy');
+      
+      // 5. Massive pink petal storm starts (only one wave)
+      isStorm = true;
+      
+      // 6. Tragic Bloom: Flowers overwhelm the screen
+      setTimeout(() => {
+        triggerTragicBloom();
+      }, 1500);
+      
+      // 7. Pink Glow Explosion
+      setTimeout(() => {
+        const glow = document.createElement('div');
+        glow.className = 'funeral-glow';
+        document.body.appendChild(glow);
+        void glow.offsetWidth; // trigger reflow
+        glow.classList.add('explode');
+      }, 3500);
+      
+      // 8. Soft Glitch
+      setTimeout(() => {
+        document.body.classList.add('glitch-active');
+      }, 5000);
+      
+      // 9. Fade to black
+      setTimeout(() => {
+        document.body.classList.add('fade-to-black');
+        bgGarland.classList.add('fade-out');
+        canvas.style.transition = 'opacity 1.5s ease';
+        canvas.style.opacity = '0';
+        
+        const glow = document.querySelector('.funeral-glow');
+        if (glow) glow.style.opacity = '0';
+        
+        const bloomLayer = document.getElementById('bloomLayer');
+        if (bloomLayer) bloomLayer.style.opacity = '0';
+      }, 5000);
+      
+      // 10. Burial Completed Text (shortened to 6.5s relative to tombstone sinking)
+      setTimeout(() => {
+        finalMessage.classList.add('visible');
+      }, 6500);
+
+    }, 1000); // 1 second of showing tombstone
+
+  }, 500);
+});
+
+// ── Auth & Save Logic ──
+const authModal = document.getElementById('authModal');
+const btnGuest = document.getElementById('btnGuest');
+const btnRegister = document.getElementById('btnRegister');
+const closeAuth = document.getElementById('closeAuth');
+
+const btnAuthCreate = document.getElementById('btnAuthCreate');
+const btnAuthLogin = document.getElementById('btnAuthLogin');
+const btnAuthGuest = document.getElementById('btnAuthGuest');
+
+function generateGraveId() {
+  return 'grave_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+}
+
+function saveGrave(isUser) {
+  const burialData = JSON.parse(sessionStorage.getItem('burialData') || '{}');
+  const relicData = JSON.parse(sessionStorage.getItem('currentRelic') || '{}');
+  
+  const newGrave = {
+    id: generateGraveId(),
+    name: burialData.name || 'A Lost Memory',
+    date: burialData.date || 'Unknown Date',
+    text: relicData.text || '',
+    photoSealed: !!relicData.photoSealed,
+    createdAt: new Date().toISOString()
+  };
+
+  const storageKey = isUser ? 'userGraves' : 'guestGraves';
+  const graves = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  graves.push(newGrave);
+  localStorage.setItem(storageKey, JSON.stringify(graves));
+  
+  return newGrave.id;
+}
+
+function transitionToGrave(graveId, message) {
+  const finalText = document.querySelector('.final-text');
+  const savePrompt = document.getElementById('savePrompt');
+  
+  savePrompt.style.opacity = '0';
+  savePrompt.style.pointerEvents = 'none';
+  
+  setTimeout(() => {
+    finalText.innerHTML = message;
+    finalText.style.opacity = '1';
+    finalText.style.transform = 'translateY(0)';
+    
+    setTimeout(() => {
+      window.location.href = `grave.html?id=${graveId}`;
+    }, 2500);
+  }, 1000);
+}
+
+btnGuest.addEventListener('click', () => {
+  const graveId = saveGrave(false);
+  transitionToGrave(graveId, '<div>This grave will remain only on this device.</div><div>May it rest in peace.</div>');
+});
+
+btnRegister.addEventListener('click', () => {
+  authModal.classList.add('visible');
+});
+
+closeAuth.addEventListener('click', () => {
+  authModal.classList.remove('visible');
+});
+
+function handleAuthSave(type) {
+  authModal.classList.remove('visible');
+  
+  if (type === 'create' || type === 'login') {
+    const email = document.getElementById('authEmail').value.trim() || 'user@egrove.mock';
+    localStorage.setItem('currentUser', JSON.stringify({ email }));
+    const graveId = saveGrave(true);
+    transitionToGrave(graveId, '<div>Archive created.</div><div>This memory is safely stored.</div>');
+  } else {
+    // Guest from modal
+    const graveId = saveGrave(false);
+    transitionToGrave(graveId, '<div>This grave will remain only on this device.</div><div>May it rest in peace.</div>');
+  }
+}
+
+btnAuthCreate.addEventListener('click', () => handleAuthSave('create'));
+btnAuthLogin.addEventListener('click', () => handleAuthSave('login'));
+btnAuthGuest.addEventListener('click', () => handleAuthSave('guest'));
+
+// ── Effects: Flower petals ──
+const canvas = document.getElementById('effects-canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const PARTICLE_COUNT = 80;
+const petals = [];
+let isStorm = false;
+
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+const petalColors = [
+  'rgba(255, 154, 203, ', // rose
+  'rgba(232, 122, 170, ', // darker rose
+  'rgba(255, 214, 232, ', // pale
+  'rgba(212, 160, 190, ', // ash pink
+];
+
+class Petal {
+  constructor() { this.reset(true); }
+  reset(initial = false) {
+    // If it's a storm, we only want one massive wave, so we don't reset to top
+    if (isStorm && !initial) {
+      this.active = false;
+      return;
+    }
+    this.active = true;
+
+    this.x = randBetween(0, canvas.width);
+    this.y = initial ? randBetween(-100, canvas.height) : -50;
+    
+    if (isStorm) {
+      this.size = randBetween(2, 8); // Huge variation in storm
+      this.lengthRatio = randBetween(1.2, 2.5);
+      this.speedY = randBetween(1.5, 4.5); // Heavy but not bullet-fast
+      this.speedX = randBetween(-2, 2);
+      this.rotationSpeed = randBetween(-0.04, 0.04);
+      this.opacity = randBetween(0.3, 0.9);
+      this.swayAmplitude = randBetween(1, 3);
+    } else {
+      this.size = randBetween(1.5, 4.5);
+      this.lengthRatio = randBetween(1.3, 2.5);
+      this.speedY = randBetween(0.3, 0.9);
+      this.speedX = randBetween(-0.5, 0.5);
+      this.rotationSpeed = randBetween(-0.02, 0.02);
+      this.opacity = randBetween(0.15, 0.5);
+      this.swayAmplitude = randBetween(0.5, 2);
+    }
+    
+    this.rotation = randBetween(0, Math.PI * 2);
+    this.swayFrequency = randBetween(0.003, 0.01);
+    this.swayOffset = randBetween(0, Math.PI * 2);
+    this.colorIndex = Math.floor(Math.random() * petalColors.length);
+    this.drift = randBetween(0.0005, 0.002);
+    this.driftAngle = Math.random() * Math.PI * 2;
+  }
+  update() {
+    if (!this.active) return;
+
+    if (isStorm) {
+      // Steady heavy gravity
+      this.speedY += 0.01;
+      if (this.speedY > 6) this.speedY = 6;
+    }
+    
+    this.y += this.speedY;
+    this.x += this.speedX;
+    this.driftAngle += this.drift;
+    this.x += Math.sin(this.driftAngle) * this.swayAmplitude * (isStorm ? 0.8 : 0.2);
+    this.rotation += this.rotationSpeed;
+    
+    if (!isStorm) {
+      this.opacity += Math.sin(Date.now() * this.swayFrequency + this.swayOffset) * 0.003;
+      if (this.opacity > 0.6 || this.opacity < 0.1) {
+        this.opacity = Math.max(0.1, Math.min(0.6, this.opacity));
+      }
+    }
+    
+    if (this.y > canvas.height + 50) this.reset();
+  }
+  draw() {
+    if (!this.active) return;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rotation);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, this.size, this.size * this.lengthRatio, 0, 0, Math.PI * 2);
+    ctx.fillStyle = petalColors[this.colorIndex] + this.opacity + ')';
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+for (let i = 0; i < PARTICLE_COUNT; i++) petals.push(new Petal());
+let stormSpawned = false;
+
+function animatePetals() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // Add new petals rapidly during storm, but only spawn the wave once
+  if (isStorm && !stormSpawned) {
+    for(let i=0; i<800; i++) {
+      const p = new Petal();
+      p.reset(false); // start from top
+      p.y = randBetween(-1500, -50); // Distribute the massive wave vertically off-screen
+      petals.push(p);
+    }
+    stormSpawned = true;
+  }
+  
+  for (const p of petals) { p.update(); p.draw(); }
+  requestAnimationFrame(animatePetals);
+}
+animatePetals();
+</script>
+</body>
+</html>

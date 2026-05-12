@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Prepare — E-Grave</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=VT323&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --void: #1a0712;
+    --deep: #120616;
+    --surface: #3a1230;
+    --dim: #4a2638;
+    --mist: #6b3d52;
+    --ash: #b87a9a;
+    --fog: #d4a0be;
+    --pale: #ffd6e8;
+    --ghost: #fff0f7;
+    --light: #fff5fa;
+    --glow: rgba(255, 154, 203, 0.25);
+    --rose: #ff9acb;
+    --wilted: #e87aaa;
+    --petal: #ffc4e0;
+    --crt: rgba(255, 154, 203, 0.03);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--void);
+    color: var(--ghost);
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  /* ── CRT scanlines ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--crt) 2px,
+      var(--crt) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+    animation: scanlines 12s linear infinite;
+  }
+
+  @keyframes scanlines {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 100px; }
+  }
+
+  /* ── Vignette ── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 15%, rgba(18, 6, 22, 0.9) 100%);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* ── Canvas layer ── */
+  #effects-canvas {
+    position: fixed; inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.5s ease 0.5s;
+  }
+
+  #effects-canvas.active {
+    opacity: 1;
+  }
+
+  /* ── Transition overlay ── */
+  .transition-overlay {
+    position: fixed; inset: 0;
+    background: var(--void);
+    z-index: 9999;
+    opacity: 1;
+    pointer-events: none;
+    transition: opacity 1.5s ease;
+  }
+
+  .transition-overlay.hidden {
+    opacity: 0;
+  }
+
+  /* ── Background garland ── */
+  .bg-garland {
+    position: fixed; inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .bg-garland::before {
+    content: '';
+    position: absolute;
+    top: -50px; left: 0; right: 0;
+    height: 200px;
+    background: linear-gradient(to bottom,
+      transparent,
+      rgba(255, 154, 203, 0.08) 50%,
+      transparent
+    );
+    filter: blur(15px);
+  }
+
+  .bg-garland::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 300px;
+    background: linear-gradient(to top,
+      rgba(255, 154, 203, 0.15) 0%,
+      rgba(232, 122, 170, 0.08) 40%,
+      transparent 100%
+    );
+    filter: blur(25px);
+    animation: bgPulse 8s ease-in-out infinite alternate;
+  }
+
+  @keyframes bgPulse {
+    0% { opacity: 0.8; }
+    100% { opacity: 1; }
+  }
+
+  /* ── Main container ── */
+  .prepare-container {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 2rem;
+    opacity: 0;
+    transition: opacity 1s ease 0.3s;
+  }
+
+  .prepare-container.visible {
+    opacity: 1;
+  }
+
+  /* ── Header ── */
+  .prepare-header {
+    text-align: center;
+    margin-bottom: 3rem;
+    opacity: 0;
+    transform: translateY(-15px);
+    transition: all 1s ease 0.5s;
+  }
+
+  .prepare-header.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .prepare-label {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(0.9rem, 2vw, 1.1rem);
+    color: var(--fog);
+    letter-spacing: 0.15em;
+  }
+
+  /* ── Ritual platform / Tombstone ── */
+  .ritual-platform {
+    position: relative;
+    background: linear-gradient(145deg, #2a1525 0%, #1a0a1a 50%, #251220 100%);
+    border: 1px solid rgba(255, 154, 203, 0.15);
+    padding: 3rem 2.5rem 2.5rem;
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(30px);
+    transition: all 1s ease 0.7s;
+    box-shadow:
+      0 0 60px rgba(255, 154, 203, 0.08),
+      0 0 120px rgba(255, 154, 203, 0.04),
+      inset 0 0 60px rgba(255, 154, 203, 0.02);
+  }
+
+  .ritual-platform.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .ritual-platform::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--rose), transparent);
+    opacity: 0.8;
+  }
+
+  .ritual-platform::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center top, rgba(255, 154, 203, 0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* ── Name input section ── */
+  .input-section {
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    transition: opacity 0.8s ease 1s;
+  }
+
+  .input-section.visible {
+    opacity: 1;
+  }
+
+  .input-label {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: 0.95rem;
+    color: var(--fog);
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+    display: block;
+  }
+
+  .name-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255, 154, 203, 0.2);
+    padding: 0.8rem 0;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 400;
+    font-size: 1.2rem;
+    color: var(--pale);
+    text-align: center;
+    letter-spacing: 0.05em;
+    outline: none;
+    transition: border-color 0.4s ease;
+  }
+
+  .name-input::placeholder {
+    color: rgba(184, 122, 154, 0.5);
+    font-style: italic;
+    font-weight: 300;
+  }
+
+  .name-input:focus {
+    border-color: var(--rose);
+    box-shadow: 0 1px 0 0 var(--rose);
+  }
+
+  .name-input::-webkit-input-placeholder {
+    color: var(--mist);
+  }
+
+  /* ── Date picker section ── */
+  .date-section {
+    opacity: 0;
+    transition: opacity 0.8s ease 1.2s;
+  }
+
+  .date-section.visible {
+    opacity: 1;
+  }
+
+  .date-label {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: 0.95rem;
+    color: var(--fog);
+    letter-spacing: 0.1em;
+    margin-bottom: 1.5rem;
+    display: block;
+  }
+
+  /* ── iOS Style Wheel Picker ── */
+  .wheel-picker {
+    position: relative;
+    background: linear-gradient(to bottom,
+      rgba(26, 7, 18, 0.95) 0%,
+      rgba(40, 12, 32, 0.9) 35%,
+      rgba(60, 20, 45, 0.95) 50%,
+      rgba(40, 12, 32, 0.9) 65%,
+      rgba(26, 7, 18, 0.95) 100%
+    );
+    border: 1px solid rgba(255, 154, 203, 0.2);
+    border-radius: 8px;
+    height: 200px;
+    overflow: hidden;
+    display: flex;
+    box-shadow:
+      0 0 50px rgba(255, 154, 203, 0.1),
+      0 0 100px rgba(255, 154, 203, 0.05),
+      inset 0 0 40px rgba(255, 154, 203, 0.03);
+  }
+
+  .wheel-picker::before,
+  .wheel-picker::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 70px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .wheel-picker::before {
+    top: 0;
+    background: linear-gradient(to bottom, rgba(26, 7, 18, 0.98), transparent);
+  }
+
+  .wheel-picker::after {
+    bottom: 0;
+    background: linear-gradient(to top, rgba(26, 7, 18, 0.98), transparent);
+  }
+
+  /* Center highlight lines */
+  .wheel-highlight {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 50px;
+    transform: translateY(-50%);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .wheel-highlight::before,
+  .wheel-highlight::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    height: 1px;
+  }
+
+  .wheel-highlight::before {
+    top: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 154, 203, 0.4), transparent);
+  }
+
+  .wheel-highlight::after {
+    bottom: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 154, 203, 0.4), transparent);
+  }
+
+  .wheel-column {
+    flex: 1;
+    position: relative;
+    height: 100%;
+  }
+
+  .wheel-column:not(:last-child) {
+    border-right: 1px solid rgba(255, 154, 203, 0.1);
+  }
+
+  .wheel-scroll {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scroll-padding: 75px 0;
+    touch-action: pan-y;
+  }
+
+  .wheel-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wheel-items {
+    padding: 75px 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .wheel-item {
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem;
+    color: rgba(184, 122, 154, 0.4);
+    letter-spacing: 0.08em;
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    user-select: none;
+    transform: scale(0.86);
+    opacity: 0.28;
+    filter: blur(0.4px);
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+
+  .wheel-item.near {
+    transform: scale(0.92);
+    opacity: 0.55;
+    filter: blur(0.2px);
+  }
+
+  .wheel-item.active {
+    color: var(--pale);
+    font-size: 1.25rem;
+    text-shadow:
+      0 0 30px rgba(255, 154, 203, 0.8),
+      0 0 60px rgba(255, 154, 203, 0.4);
+    transform: scale(1);
+    opacity: 1;
+    filter: blur(0px);
+  }
+
+  .wheel-hint {
+    font-size: 0.6rem;
+    color: rgba(255, 154, 203, 0.3);
+    letter-spacing: 0.25em;
+    margin-top: 1.2rem;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.5s ease 1.5s;
+    text-transform: uppercase;
+  }
+
+  .date-section.visible .wheel-hint {
+    opacity: 1;
+  }
+
+  /* ── Continue button ── */
+  .continue-section {
+    margin-top: 3rem;
+    opacity: 0;
+    transition: opacity 0.8s ease 1.4s;
+  }
+
+  .continue-section.visible {
+    opacity: 1;
+  }
+
+  .continue-btn {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(0.75rem, 2vw, 0.85rem);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--ash);
+    background: transparent;
+    border: 1px solid var(--dim);
+    padding: 1rem 3rem;
+    cursor: crosshair;
+    position: relative;
+    transition: all 0.5s ease;
+  }
+
+  .continue-btn:hover {
+    color: var(--light);
+    border-color: var(--rose);
+    box-shadow:
+      0 0 25px rgba(212, 128, 154, 0.2),
+      inset 0 0 25px rgba(212, 128, 154, 0.05);
+  }
+
+  .continue-btn::before,
+  .continue-btn::after {
+    content: '';
+    position: absolute;
+    width: 8px; height: 8px;
+    transition: border-color 0.3s ease;
+  }
+
+  .continue-btn::before {
+    top: -4px; left: -4px;
+    border-top: 1px solid var(--fog);
+    border-left: 1px solid var(--fog);
+  }
+
+  .continue-btn::after {
+    bottom: -4px; right: -4px;
+    border-bottom: 1px solid var(--fog);
+    border-right: 1px solid var(--fog);
+  }
+
+  .continue-btn:hover::before,
+  .continue-btn:hover::after {
+    border-color: var(--rose);
+  }
+
+  /* ── Global Nav ── */
+  .global-nav {
+    position: fixed;
+    top: 2rem;
+    right: 2.5rem;
+    display: flex;
+    gap: 1.5rem;
+    z-index: 1000;
+  }
+
+  .nav-link {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    color: var(--mist);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+    padding-bottom: 2px;
+    border-bottom: 1px solid transparent;
+  }
+
+  .nav-link:hover {
+    color: var(--fog);
+    border-bottom-color: rgba(255, 154, 203, 0.4);
+    text-shadow: 0 0 10px rgba(255, 154, 203, 0.3);
+  }
+
+  /* ── Footer ── */
+  .prepare-footer {
+    position: fixed;
+    bottom: 2rem;
+    left: 0; right: 0;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.8s ease 1.6s;
+  }
+
+  .prepare-footer.visible {
+    opacity: 1;
+  }
+
+  .footer-link {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--mist);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: color 0.3s ease;
+    padding: 0.5rem 1rem;
+  }
+
+  .footer-link:hover {
+    color: var(--fog);
+  }
+
+  /* ── Flower decorations ── */
+  .platform-flowers {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .flower-cluster {
+    position: absolute;
+    opacity: 0.4;
+  }
+
+  .flower-cluster::before {
+    content: '';
+    position: absolute;
+    width: 40px; height: 40px;
+    background: radial-gradient(circle at 50% 50%, rgba(212, 128, 154, 0.4) 0%, transparent 70%);
+    filter: blur(6px);
+  }
+
+  .flower-cluster.top-left { top: -15px; left: -15px; }
+  .flower-cluster.top-right { top: -15px; right: -15px; }
+  .flower-cluster.bottom-left { bottom: -15px; left: -15px; }
+  .flower-cluster.bottom-right { bottom: -15px; right: -15px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 540px) {
+    .ritual-platform {
+      padding: 2.5rem 1.5rem 2rem;
+      margin: 0 1rem;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="effects-canvas"></canvas>
+
+<div class="transition-overlay" id="transition"></div>
+
+<nav class="global-nav">
+  <a href="my-cemetery.html" class="nav-link">My Cemetery</a>
+</nav>
+
+<div class="bg-garland"></div>
+
+<main class="prepare-container" id="container">
+
+  <header class="prepare-header" id="header">
+    <p class="prepare-label">Prepare the burial.</p>
+  </header>
+
+  <div class="ritual-platform" id="platform">
+    <div class="flower-cluster top-left"></div>
+    <div class="flower-cluster top-right"></div>
+    <div class="flower-cluster bottom-left"></div>
+    <div class="flower-cluster bottom-right"></div>
+
+    <div class="input-section" id="inputSection">
+      <label class="input-label">Name what must be laid to rest.</label>
+      <input
+        type="text"
+        class="name-input"
+        placeholder="Name what you are burying."
+        id="burialName"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </div>
+
+    <div class="date-section" id="dateSection">
+      <label class="date-label">Choose the day of burial.</label>
+
+      <div class="wheel-picker" id="wheelPicker">
+        <div class="wheel-highlight"></div>
+
+        <div class="wheel-column">
+          <div class="wheel-scroll" id="yearScroll">
+            <div class="wheel-items" id="yearItems"></div>
+          </div>
+        </div>
+
+        <div class="wheel-column">
+          <div class="wheel-scroll" id="monthScroll">
+            <div class="wheel-items" id="monthItems"></div>
+          </div>
+        </div>
+
+        <div class="wheel-column">
+          <div class="wheel-scroll" id="dayScroll">
+            <div class="wheel-items" id="dayItems"></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="wheel-hint">scroll to select</p>
+    </div>
+
+    <div class="continue-section" id="continueSection">
+      <button class="continue-btn" id="continueBtn">Continue</button>
+    </div>
+
+  </div>
+
+</main>
+
+<footer class="prepare-footer" id="footer">
+  <a href="egrave-index.html" class="footer-link">← Return to Entrance</a>
+</footer>
+
+<script>
+// ── Page entrance animation ──
+window.addEventListener('DOMContentLoaded', () => {
+  const transition = document.getElementById('transition');
+  const canvas = document.getElementById('effects-canvas');
+  const container = document.getElementById('container');
+  const header = document.getElementById('header');
+  const platform = document.getElementById('platform');
+  const footer = document.getElementById('footer');
+
+  setTimeout(() => {
+    transition.classList.add('hidden');
+    canvas.classList.add('active');
+    container.classList.add('visible');
+    header.classList.add('visible');
+    platform.classList.add('visible');
+    footer.classList.add('visible');
+
+    // Trigger child animations
+    document.getElementById('inputSection').classList.add('visible');
+    document.getElementById('dateSection').classList.add('visible');
+    document.getElementById('continueSection').classList.add('visible');
+  }, 300);
+});
+
+// ── iOS Wheel Picker ──
+const ITEM_HEIGHT = 50;
+
+function generateYears() {
+  const container = document.getElementById('yearItems');
+  const currentYear = new Date().getFullYear();
+  const years = [];
+
+  for (let y = currentYear; y >= 1900; y--) {
+    years.push(y);
+  }
+
+  years.forEach(year => {
+    const item = document.createElement('div');
+    item.className = 'wheel-item';
+    item.textContent = year;
+    item.dataset.value = year;
+    container.appendChild(item);
+  });
+
+  return years;
+}
+
+function generateMonths() {
+  const container = document.getElementById('monthItems');
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr',
+    'May', 'Jun', 'Jul', 'Aug',
+    'Sep', 'Oct', 'Nov', 'Dec'
+  ];
+
+  months.forEach((month, index) => {
+    const item = document.createElement('div');
+    item.className = 'wheel-item';
+    item.textContent = month;
+    item.dataset.value = index + 1;
+    container.appendChild(item);
+  });
+
+  return months;
+}
+
+function generateDays(year, month) {
+  const container = document.getElementById('dayItems');
+  container.innerHTML = '';
+
+  const daysInMonth = new Date(year, month, 0).getDate();
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const item = document.createElement('div');
+    item.className = 'wheel-item';
+    item.textContent = d.toString().padStart(2, '0');
+    item.dataset.value = d;
+    container.appendChild(item);
+  }
+}
+
+const years = generateYears();
+const months = generateMonths();
+
+const now = new Date();
+let selectedYear = now.getFullYear();
+let selectedMonth = now.getMonth() + 1;
+let selectedDay = now.getDate();
+
+generateDays(selectedYear, selectedMonth);
+
+function setupPicker(scrollElement, itemsContainer, initialValue, onChange) {
+  const items = itemsContainer.children;
+  const getItemCount = () => itemsContainer.children.length;
+
+  let currentIndex = 0;
+  let lastValue = null;
+  let lastRenderedIndex = null;
+  let lastRenderedCount = 0;
+  let velocity = 0;
+  let lastTime = 0;
+  let lastScrollTop = 0;
+  let isAnimating = false;
+  let animationId = null;
+  let snapTimeout = null;
+
+  function findClosestIndex() {
+    const scrollTop = scrollElement.scrollTop;
+    return Math.round(scrollTop / ITEM_HEIGHT);
+  }
+
+  function updateActiveClass(targetIndex) {
+    const itemCount = getItemCount();
+    if (itemCount === 0) return targetIndex;
+    targetIndex = Math.max(0, Math.min(targetIndex, itemCount - 1));
+
+    if (targetIndex === lastRenderedIndex && itemCount === lastRenderedCount) return targetIndex;
+
+    for (let i = 0; i < itemCount; i++) {
+      const distance = Math.abs(i - targetIndex);
+      items[i].classList.remove('active', 'near');
+      if (distance === 0) items[i].classList.add('active');
+      if (distance === 1) items[i].classList.add('near');
+    }
+
+    lastRenderedIndex = targetIndex;
+    lastRenderedCount = itemCount;
+    return targetIndex;
+  }
+
+  function snapToIndex(targetIndex, smooth = true) {
+    if (isAnimating) {
+      if (animationId) cancelAnimationFrame(animationId);
+    }
+
+    const itemCount = getItemCount();
+    targetIndex = Math.max(0, Math.min(targetIndex, itemCount - 1));
+    const targetScroll = targetIndex * ITEM_HEIGHT;
+
+    currentIndex = targetIndex;
+    updateActiveClass(targetIndex);
+    const picked = items[targetIndex];
+    if (picked) {
+      const newValue = parseInt(picked.dataset.value);
+      if (newValue !== lastValue) {
+        lastValue = newValue;
+        onChange && onChange(newValue);
+      }
+    }
+
+    if (smooth) {
+      isAnimating = true;
+      const startScroll = scrollElement.scrollTop;
+      const startTime = performance.now();
+      const duration = Math.min(300, Math.abs(targetScroll - startScroll) * 0.5 + 100);
+
+      function animate(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeProgress = progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+        scrollElement.scrollTop = startScroll + (targetScroll - startScroll) * easeProgress;
+
+        if (progress < 1) {
+          animationId = requestAnimationFrame(animate);
+        } else {
+          scrollElement.scrollTop = targetScroll;
+          isAnimating = false;
+        }
+      }
+
+      animationId = requestAnimationFrame(animate);
+    } else {
+      scrollElement.scrollTop = targetScroll;
+      isAnimating = false;
+    }
+  }
+
+  function handleScroll() {
+    if (isAnimating) return;
+
+    const targetIndex = findClosestIndex();
+    updateActiveClass(targetIndex);
+
+    if (Math.abs(targetIndex - currentIndex) > 0.5) {
+      currentIndex = targetIndex;
+    }
+
+    if (snapTimeout) clearTimeout(snapTimeout);
+    snapTimeout = setTimeout(() => {
+      if (!isAnimating) {
+        snapToIndex(currentIndex);
+      }
+    }, 150);
+  }
+
+  scrollElement.addEventListener('scroll', () => {
+    handleScroll();
+    lastScrollTop = scrollElement.scrollTop;
+  });
+
+  let startY = 0;
+  let startScrollTop = 0;
+  let startTime = 0;
+  let isDragging = false;
+
+  scrollElement.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    startY = e.clientY;
+    startScrollTop = scrollElement.scrollTop;
+    startTime = performance.now();
+    velocity = 0;
+    if (animationId) cancelAnimationFrame(animationId);
+    isAnimating = false;
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const deltaY = e.clientY - startY;
+    scrollElement.scrollTop = startScrollTop - deltaY;
+
+    const now = performance.now();
+    const dt = now - startTime;
+    if (dt > 0) {
+      velocity = (startScrollTop - scrollElement.scrollTop) / dt;
+    }
+
+    startTime = now;
+    startScrollTop = scrollElement.scrollTop;
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!isDragging) return;
+    isDragging = false;
+
+    if (Math.abs(velocity) > 0.05) {
+      const momentumScroll = scrollElement.scrollTop + velocity * 200;
+      const targetIndex = Math.round(momentumScroll / ITEM_HEIGHT);
+      snapToIndex(targetIndex);
+    } else {
+      snapToIndex(findClosestIndex());
+    }
+  });
+
+  scrollElement.addEventListener('touchstart', (e) => {
+    if (animationId) cancelAnimationFrame(animationId);
+    isAnimating = false;
+    isDragging = true;
+    startY = e.touches[0].clientY;
+    startScrollTop = scrollElement.scrollTop;
+    startTime = performance.now();
+    velocity = 0;
+  }, { passive: true });
+
+  scrollElement.addEventListener('touchmove', (e) => {
+    if (!isDragging) return;
+    const deltaY = e.touches[0].clientY - startY;
+    scrollElement.scrollTop = startScrollTop - deltaY;
+
+    const now = performance.now();
+    const dt = now - startTime;
+    if (dt > 0) {
+      velocity = (startScrollTop - scrollElement.scrollTop) / dt;
+    }
+
+    startTime = now;
+    startScrollTop = scrollElement.scrollTop;
+  }, { passive: true });
+
+  scrollElement.addEventListener('touchend', () => {
+    if (!isDragging) return;
+    isDragging = false;
+
+    if (Math.abs(velocity) > 0.05) {
+      const momentumScroll = scrollElement.scrollTop + velocity * 150;
+      const targetIndex = Math.round(momentumScroll / ITEM_HEIGHT);
+      snapToIndex(targetIndex);
+    } else {
+      snapToIndex(findClosestIndex());
+    }
+  });
+
+  const initialIndex = Array.from(items).findIndex(
+    item => parseInt(item.dataset.value) === initialValue
+  );
+  const startIndex = Math.max(0, initialIndex);
+
+  setTimeout(() => {
+    snapToIndex(startIndex, false);
+  }, 100);
+
+  return { snapToIndex, updateItems: () => {
+    const newItems = itemsContainer.children;
+    updateActiveClass(findClosestIndex());
+    return newItems;
+  }, setValue: (value, smooth = false) => {
+    const idx = Array.from(itemsContainer.children).findIndex(
+      item => parseInt(item.dataset.value) === value
+    );
+    snapToIndex(Math.max(0, idx), smooth);
+  }, refresh: () => {
+    lastRenderedIndex = null;
+    lastRenderedCount = 0;
+    updateActiveClass(findClosestIndex());
+  }};
+}
+
+let dayPicker = null;
+
+const yearPicker = setupPicker(
+  document.getElementById('yearScroll'),
+  document.getElementById('yearItems'),
+  selectedYear,
+  (year) => {
+    selectedYear = year;
+    const oldDay = selectedDay;
+    generateDays(selectedYear, selectedMonth);
+    const dayItems = document.getElementById('dayItems');
+    const maxDays = dayItems.children.length;
+    selectedDay = Math.min(oldDay, maxDays);
+    requestAnimationFrame(() => {
+      if (dayPicker) dayPicker.setValue(selectedDay, false);
+    });
+  }
+);
+
+const monthPicker = setupPicker(
+  document.getElementById('monthScroll'),
+  document.getElementById('monthItems'),
+  selectedMonth,
+  (month) => {
+    selectedMonth = month;
+    const oldDay = selectedDay;
+    generateDays(selectedYear, selectedMonth);
+    const dayItems = document.getElementById('dayItems');
+    const maxDays = dayItems.children.length;
+    selectedDay = Math.min(oldDay, maxDays);
+    requestAnimationFrame(() => {
+      if (dayPicker) dayPicker.setValue(selectedDay, false);
+    });
+  }
+);
+
+dayPicker = setupPicker(
+  document.getElementById('dayScroll'),
+  document.getElementById('dayItems'),
+  selectedDay,
+  (day) => {
+    selectedDay = day;
+  }
+);
+
+// ── Continue button ──
+document.getElementById('continueBtn').addEventListener('click', function() {
+  const name = document.getElementById('burialName').value.trim();
+  const year = selectedYear;
+  const month = selectedMonth;
+  const day = selectedDay;
+
+  // Format date
+  const formattedDate = `${year}.${month.toString().padStart(2, '0')}.${day.toString().padStart(2, '0')}`;
+
+  // Log for now (can be used for next step)
+  console.log('Burial prepared:', {
+    name: name || 'Unnamed',
+    date: formattedDate
+  });
+
+  // Visual feedback
+  this.style.opacity = '0.5';
+  this.style.pointerEvents = 'none';
+
+  // Store in sessionStorage for next page
+  sessionStorage.setItem('burialData', JSON.stringify({
+    name: name,
+    date: formattedDate
+  }));
+
+  // Transition to next page
+  const container = document.getElementById('container');
+  const transition = document.getElementById('transition');
+  
+  container.style.transition = 'opacity 1s ease';
+  container.style.opacity = '0';
+  
+  setTimeout(() => {
+    transition.classList.remove('hidden');
+  }, 500);
+  
+  setTimeout(() => {
+    window.location.href = 'relic-box.html';
+  }, 1500);
+});
+
+// ── Effects: Flower petals ──
+const canvas = document.getElementById('effects-canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const PARTICLE_COUNT = 60;
+const petals = [];
+
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+const petalColors = [
+  'rgba(212, 128, 154, ',
+  'rgba(200, 112, 144, ',
+  'rgba(232, 160, 181, ',
+  'rgba(185, 100, 130, ',
+  'rgba(255, 180, 210, ',
+  'rgba(168, 104, 120, ',
+];
+
+class Petal {
+  constructor() { this.reset(true); }
+  reset(initial = false) {
+    this.x = randBetween(0, canvas.width);
+    this.y = initial ? randBetween(-100, canvas.height) : -20;
+    this.size = randBetween(1.5, 4);
+    this.lengthRatio = randBetween(1.3, 2.2);
+    this.speedY = randBetween(0.25, 0.7);
+    this.speedX = randBetween(-0.15, 0.15);
+    this.rotation = randBetween(0, Math.PI * 2);
+    this.rotationSpeed = randBetween(-0.012, 0.012);
+    this.swayAmplitude = randBetween(0.3, 1);
+    this.swayFrequency = randBetween(0.003, 0.008);
+    this.swayOffset = randBetween(0, Math.PI * 2);
+    this.opacity = randBetween(0.1, 0.32);
+    this.colorIndex = Math.floor(Math.random() * petalColors.length);
+    this.drift = randBetween(0.0004, 0.0012);
+    this.driftAngle = Math.random() * Math.PI * 2;
+  }
+  update() {
+    this.y += this.speedY;
+    this.x += this.speedX;
+    this.driftAngle += this.drift;
+    this.x += Math.sin(this.driftAngle) * this.swayAmplitude * 0.15;
+    this.rotation += this.rotationSpeed;
+    this.opacity += Math.sin(Date.now() * this.swayFrequency + this.swayOffset) * 0.002;
+    if (this.opacity > 0.4 || this.opacity < 0.08) {
+      this.opacity = Math.max(0.08, Math.min(0.4, this.opacity));
+    }
+    if (this.y > canvas.height + 20) this.reset();
+  }
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rotation);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, this.size, this.size * this.lengthRatio, 0, 0, Math.PI * 2);
+    ctx.fillStyle = petalColors[this.colorIndex] + this.opacity + ')';
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+for (let i = 0; i < PARTICLE_COUNT; i++) petals.push(new Petal());
+
+function animatePetals() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const p of petals) { p.update(); p.draw(); }
+  requestAnimationFrame(animatePetals);
+}
+animatePetals();
+</script>
+</body>
+</html>
